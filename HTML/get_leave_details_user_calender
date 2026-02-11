@@ -1,0 +1,40 @@
+<?php
+session_start();
+include("include/db.php");
+
+if(!$_SESSION['userID']){
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+$user_id_login = $_SESSION['userID'];
+$date = $_GET['date'];
+
+$query = "
+    SELECT reason, start_date, end_date
+    FROM leave_form
+    WHERE user_id = '$user_id_login'
+      AND DATE(start_date) <= '$date'
+      AND DATE(end_date) >= '$date'
+";
+
+$result = mysqli_query($conn, $query);
+
+$details = [];
+while ($row = mysqli_fetch_assoc($result)) {
+    $details[] = [
+        'reason' => $row['reason'],
+        'start'  => $row['start_date'],
+        'end'    => $row['end_date']
+    ];
+}
+
+if (count($details) > 0) {
+    echo json_encode([
+        'success' => true,
+        'count' => count($details),
+        'details' => $details
+    ]);
+} else {
+    echo json_encode(['success' => false]);
+}

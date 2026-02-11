@@ -1,0 +1,251 @@
+<?php
+//session_start();
+
+if(!$_SESSION['userID']){
+    header('location: login.php');
+    exit;
+}
+
+include("include/db.php");
+
+$user_id_login = $_SESSION['userID'];
+$user_name_login = $_SESSION['Username'];
+?>
+<html>
+
+<head>
+    <?php include('include/header.php'); ?>
+    <style>
+    #calendarTable {
+        border-collapse: collapse;
+        width: 100%;
+        background-color: #fdfdfd;
+    }
+
+    #calendarTable thead th {
+        background: #374662ff;
+        color: white;
+        padding: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 13px;
+    }
+
+    #calendarTable td {
+        height: 80px;
+        vertical-align: top;
+        padding: 6px;
+        font-size: 14px;
+        border: 1px solid #dee2e6;
+        transition: background 0.2s ease-in-out;
+    }
+
+    #calendarTable td:hover {
+        background-color: #e9f5ff;
+        cursor: pointer;
+    }
+
+    #calendarTable td.table-success {
+        background-color: #ecf1f0ff !important;
+        border-radius: 6px;
+        font-weight: bold;
+    }
+
+    #calendarTable td:nth-child(1) {
+        color: #dc3545;
+        font-weight: 600;
+    }
+
+    #calendarTable td:nth-child(7) {
+        color: #0d6efd;
+        font-weight: 600;
+    }
+
+    .leave-badge {
+        display: block;
+        margin-top: 4px;
+        padding: 2px 6px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #fff;
+        background-color: #dc3545;
+        border-radius: 12px;
+    }
+    </style>
+</head>
+
+<body>
+    <div class="content-wrapper">
+        <div class="container-xxl flex-grow-1 container-p-y">
+            <h3>My Leave Calendar</h3>
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <button id="prevMonth" class="btn btn-outline-primary btn-sm">&lt;</button>
+                            <button id="nextMonth" class="btn btn-outline-primary btn-sm">&gt;</button>
+                        </div>
+                        <h6 id="monthYear" class="mb-0"></h6>
+                        <div>
+                            <button id="todayBtn" class="btn btn-primary btn-sm">Today</button>
+                        </div>
+                    </div>
+
+                    <table class="table table-bordered text-center mb-0" id="calendarTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Sun</th>
+                                <th>Mon</th>
+                                <th>Tue</th>
+                                <th>Wed</th>
+                                <th>Thu</th>
+                                <th>Fri</th>
+                                <th>Sat</th>
+                            </tr>
+                        </thead>
+                        <tbody id="calendarBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leave Details Modal -->
+        <div class="modal fade" id="leaveModal" tabindex="-1" aria-labelledby="leaveModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="leaveModalLabel">Leave Details</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body" id="leaveModalContent">
+                        <em>Click a date to view leave details.</em>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calendar JS -->
+        <script>
+        (function() {
+            const monthYear = document.getElementById('monthYear');
+            const calendarBody = document.getElementById('calendarBody');
+            const prevBtn = document.getElementById('prevMonth');
+            const nextBtn = document.getElementById('nextMonth');
+            const todayBtn = document.getElementById('todayBtn');
+
+            let viewDate = new Date();
+
+            function renderCalendar(date) {
+                const year = date.getFullYear();
+                const month = date.getMonth();
+
+                monthYear.textContent = date.toLocaleString(undefined, {
+                    month: 'long',
+                    year: 'numeric'
+                });
+
+                const firstDay = new Date(year, month, 1);
+                const lastDay = new Date(year, month + 1, 0);
+                const startDay = firstDay.getDay();
+                const totalDays = lastDay.getDate();
+
+                calendarBody.innerHTML = '';
+
+                fetch(`get_leave_count_employee_user_calender.php?year=${year}&month=${month + 1}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        const counts = data.success ? data.counts : {};
+                        let row = document.createElement('tr');
+
+                        for (let i = 0; i < startDay; i++) {
+                            row.appendChild(document.createElement('td'));
+                        }
+
+                        for (let day = 1, cellIndex = startDay; day <= totalDays; day++, cellIndex++) {
+                            if (cellIndex % 7 === 0) {
+                                calendarBody.appendChild(row);
+                                row = document.createElement('tr');
+                            }
+
+                            const td = document.createElement('td');
+                            const dateStr =
+                                `${year}-${String(month + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                            let leaveCount = counts[dateStr] ? counts[dateStr] : 0;
+
+                            td.innerHTML = `<div><strong>${day}</strong></div>
+                                ${leaveCount > 0 ? `<span class="leave-badge">${leaveCount} leave(s)</span>` : ''}`;
+
+                            const today = new Date();
+                            if (day === today.getDate() && month === today.getMonth() && year === today
+                                .getFullYear()) {
+                                td.classList.add('table-success');
+                            }
+
+                            td.dataset.date = dateStr;
+                            td.style.cursor = "pointer";
+                            td.addEventListener('click', () => fetchLeaveDetails(dateStr));
+
+                            row.appendChild(td);
+                        }
+
+                        while (row.children.length < 7) {
+                            row.appendChild(document.createElement('td'));
+                        }
+                        calendarBody.appendChild(row);
+                    });
+            }
+
+            prevBtn.addEventListener('click', () => {
+                viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1);
+                renderCalendar(viewDate);
+            });
+            nextBtn.addEventListener('click', () => {
+                viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+                renderCalendar(viewDate);
+            });
+            todayBtn.addEventListener('click', () => {
+                viewDate = new Date();
+                renderCalendar(viewDate);
+            });
+
+            renderCalendar(viewDate);
+
+            function fetchLeaveDetails(date) {
+                const leaveModal = new bootstrap.Modal(document.getElementById('leaveModal'));
+                const leaveModalContent = document.getElementById('leaveModalContent');
+
+                leaveModalContent.innerHTML = `<em>Loading...</em>`;
+                leaveModal.show();
+
+                fetch(`get_leave_details_user_calender.php?date=${date}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            leaveModalContent.innerHTML = `
+                                <strong>Date:</strong> ${date}<br>
+                                <strong>Leave Count:</strong> ${data.count}<br>
+                                <ul>
+                                    ${data.details.map(item => `<li>${item.reason} (${item.start} to ${item.end})</li>`).join('')}
+                                </ul>
+                            `;
+                        } else {
+                            leaveModalContent.innerHTML = `<em>No leaves on ${date}</em>`;
+                        }
+                    })
+                    .catch(error => {
+                        console.error("Error fetching leave details:", error);
+                        leaveModalContent.innerHTML = `<span class="text-danger">Error loading data.</span>`;
+                    });
+            }
+        })(); // ✅ THIS RUNS THE FUNCTION
+        </script>
+
+
+        <?php include('include/script.php'); ?>
+    </div>
+</body>
+
+</html>
