@@ -196,6 +196,22 @@ if (!$result_select_user) {
                                                     </div>
                                                 </div>
                                             </div>
+                                            <!-- Emp Status -->
+                                            <div class="mb-1">
+                                                <div class="d-flex justify-content-center mb-1">
+                                                    <div class="input-group w-70">
+                                                        <!--span class="input-group-text bg-white border-end-0"><i
+                                                                class="bx bx-search"></i></span-->
+                                                        <select id="emp_status" name="emp_status"
+                                                            class="select2 form-select">
+                                                            <option value="">EMP Status</option>
+                                                            <option value="0">Probation</option>
+                                                            <option value="1">Permanent</option>
+                                                        </select>
+
+                                                    </div>
+                                                </div>
+                                            </div>
                                             <!-- Role -->
                                             <div class="mb-1">
                                                 <div class="d-flex justify-content-center mb-1">
@@ -254,6 +270,7 @@ if (!$result_select_user) {
                                             <th>Phone Number</th>
                                             <th>Address</th>
                                             <th>Role</th>
+                                            <th>EMP Status</th>
                                             <th>Status</th>
                                             <th>Actions</th>
                                         </tr>
@@ -269,6 +286,14 @@ if (!$result_select_user) {
                                             <td><?= $row_select_user['phone_number']; ?></td>
                                             <td><?= $row_select_user['address']; ?></td>
                                             <td><?= $row_select_user['role_name']; ?></td>
+                                            <td>
+                                                <?php if ($row_select_user['emp_status'] == 0) { ?>
+                                                <span class="badge bg-label-warning ">Probation</span>
+                                                <?php } else {?>
+                                                <span class="badge bg-label-info ">Permanent</span>
+                                                <?php } ?>
+
+                                            </td>
                                             <td>
                                                 <?php if ($row_select_user['status'] == 1) { ?>
                                                 <span class="badge bg-label-success ">Active</span>
@@ -360,6 +385,21 @@ if (!$result_select_user) {
                                                                     id="error-address<?= $row_select_user['user_id']; ?>"></small>
                                                             </div>
                                                             <div class="mb-3">
+                                                                <label
+                                                                    for="emp_status<?= $row_select_user['user_id']; ?>"
+                                                                    class="form-label">Employee Status</label>
+                                                                <select name="emp_status"
+                                                                    id="emp_status<?= $row_select_user['user_id']; ?>"
+                                                                    class="form-select">
+                                                                    <option value="0"
+                                                                        <?= $row_select_user['emp_status'] == 0 ? 'selected' : '' ?>>
+                                                                        Probation</option>
+                                                                    <option value="1"
+                                                                        <?= $row_select_user['emp_status'] == 1 ? 'selected' : '' ?>>
+                                                                        Permanent</option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="mb-3">
                                                                 <label for="password<?= $row_select_user['user_id']; ?>"
                                                                     class="form-label">Password</label>
                                                                 <input type="text" name="password"
@@ -421,6 +461,9 @@ if (!$result_select_user) {
                                                             '#address<?= $row_select_user['user_id']; ?>'
                                                         )
                                                         .val().trim();
+                                                    var emp_status = $(
+                                                        '#emp_status<?= $row_select_user['user_id']; ?>'
+                                                    ).val();
                                                     var password = $(
                                                             '#password<?= $row_select_user['user_id']; ?>'
                                                         )
@@ -479,7 +522,8 @@ if (!$result_select_user) {
                                                             email: email,
                                                             phone_number: phone_number,
                                                             address: address,
-                                                            password: password // send password (may be empty)
+                                                            password: password, // send password (may be empty)
+                                                            emp_status: emp_status
                                                         }).done(function(data) {
                                                             if (data == "yes") {
                                                                 $('#editModal<?= $row_select_user['user_id']; ?>')
@@ -587,7 +631,8 @@ if (!$result_select_user) {
                         email: $("#EmailSearch").val(),
                         phone: $("#PhoneSearch").val(),
                         name: $("#NameSearch").val(),
-                        role: $("#role").val()
+                        role: $("#role").val(),
+                        emp_status: $("#emp_status").val()
                     },
                     success: function(data) {
                         $("tbody.table-border-bottom-0").html(data);

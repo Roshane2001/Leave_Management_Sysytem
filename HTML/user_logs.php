@@ -35,7 +35,7 @@ $result = $stmt->get_result();
     <?php include('include/header.php'); ?>
     <title>User Log</title>
     <style>
-    /* 🔹 Top Search Bar Container */
+    /*Top Search Bar Container */
     #navbar-collapse {
         display: flex;
         flex-wrap: wrap;
@@ -48,7 +48,7 @@ $result = $stmt->get_result();
 
     }
 
-    /* 🔹 Form controls (inputs + selects) */
+    /*Form controls (inputs + selects) */
     #navbar-collapse input.form-control,
     #navbar-collapse select.form-select {
         width: 180px;
@@ -68,7 +68,7 @@ $result = $stmt->get_result();
         background-color: #fff;
     }
 
-    /* 🔹 Search button */
+    /* Search button */
     #navbar-collapse button {
         background-color: #2563eb;
         color: #fff;
@@ -88,7 +88,7 @@ $result = $stmt->get_result();
         box-shadow: 0 3px 6px rgba(37, 99, 235, 0.2);
     }
 
-    /* 🔹 Inputs on smaller screens */
+    /* Inputs on smaller screens */
     @media (max-width: 992px) {
         #navbar-collapse {
             flex-direction: column;

@@ -52,7 +52,30 @@ include("include/db.php");
 
                                                 if($role_result && mysqli_num_rows($role_result) > 0) {
                                                     while ($role = mysqli_fetch_assoc($role_result)) {
-                                                        echo '<option value="' . $role['leave_id'] . '">' . $role['leave_name'] . '</option>';
+                                                        $disabled = "";
+                                                        $extra_text = "";
+
+                                                        // Check if it is Short Leave
+                                                        if (stripos($role['leave_name'], 'Short') !== false) {
+                                                            $user_id = $_SESSION['userID'];
+                                                            $current_month = date('m');
+                                                            $current_year = date('Y');
+                                                            $leave_id = $role['leave_id'];
+
+                                                            // Count non-rejected short leaves for this month
+                                                            $sl_check_query = "SELECT COUNT(*) as cnt FROM leave_form WHERE user_id = '$user_id' AND leave_id = '$leave_id' AND leave_status != 3 AND MONTH(start_date) = '$current_month' AND YEAR(start_date) = '$current_year'";
+                                                            $sl_check_result = mysqli_query($conn, $sl_check_query);
+                                                            $sl_count = 0;
+                                                            if ($sl_check_result) {
+                                                                $sl_row = mysqli_fetch_assoc($sl_check_result);
+                                                                $sl_count = $sl_row['cnt'];
+                                                            }
+                                                            if ($sl_count >= 2) {
+                                                                $disabled = "disabled";
+                                                                $extra_text = " (Limit Reached)";
+                                                            }
+                                                        }
+                                                        echo '<option value="' . $role['leave_id'] . '" ' . $disabled . '>' . $role['leave_name'] . $extra_text . '</option>';
                                                     }
                                                 }
                                                 
@@ -63,53 +86,13 @@ include("include/db.php");
                                                 <small id="error-leavetype" class="text-danger"></small>
                                             </div>
 
-                                            <div class="col-md-2">
-                                                <label for="startdate" class="form-label">Leave Date Satrt</label>
-                                                <div class="col-md-10">
-                                                    <input class="form-control" type="date" id="startdate"
-                                                        name="startdate" />
-                                                </div>
-                                                <small id="error-startdate" class="text-danger"></small>
+                                            <div class="col-12 mt-3" id="nextBtnContainer">
+                                                <button type="button" id="nextBtn" class="btn btn-primary">Next</button>
                                             </div>
-                                            <div class="col-md-2">
-                                                <label for="starttime" class="form-label">Leave Start Time</label>
-                                                <div class="col-md-10">
-                                                    <input class="form-control" type="time" id="starttime"
-                                                        name="starttime" />
-                                                </div>
-                                                <small id="error-starttime" class="text-danger"></small>
+
+                                            <div id="leaveDetails" style="display: none; width: 100%;">
+
                                             </div>
-                                            <div class="col-md-2">
-                                                <label for="enddate" class="form-label">Leave End Date</label>
-                                                <div class="col-md-10">
-                                                    <input class="form-control" type="date" id="enddate"
-                                                        name="enddate" />
-                                                </div>
-                                                <small id="error-enddate" class="text-danger"></small>
-                                            </div>
-                                            <div class="col-md-2">
-                                                <label for="endtime" class="form-label">Leave End Time</label>
-                                                <div class="col-md-10">
-                                                    <input class="form-control" type="time" id="endtime"
-                                                        name="endtime" />
-                                                </div>
-                                                <small id="error-endtime" class="text-danger"></small>
-                                            </div>
-                                            <div class="row-md-6">
-                                                <label for="reason" class="form-label">Reason</label>
-                                                <textarea rows="" cols="" type="text" class="form-control" id="reason"
-                                                    name="reason" placeholder="reason"></textarea>
-                                                <small id="error-reason" class="text-danger"></small>
-                                            </div>
-                                            <div class="mb-4">
-                                                <label for="formFile" class="form-label">File upload (if
-                                                    applicable)</label>
-                                                <input class="form-control" type="file" id="file" />
-                                            </div>
-                                        </div>
-                                        <div class="mt-6">
-                                            <button type="button" id="submitBtn" class=" btn btn-primary me-3">Leave
-                                                Request</button>
                                         </div>
                                     </form>
                                 </div>
@@ -138,16 +121,40 @@ include("include/db.php");
 
         <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
         <script>
-        $('#submitBtn').click(function(e) {
+        $('#nextBtn').click(function(e) {
+            e.preventDefault();
+            const leavetype = $('#leavetype').val();
+            if (leavetype === "") {
+                $('#error-leavetype').text("Leave type is required.");
+            } else {
+                $('#error-leavetype').text("");
+
+                $.ajax({
+                    url: "get_leave_form.php",
+                    type: "POST",
+                    data: {
+                        leavetype: leavetype
+                    },
+                    success: function(data) {
+                        $('#leaveDetails').html(data).show();
+                        $('#nextBtnContainer').hide();
+                    }
+                });
+            }
+        });
+
+        $(document).on('click', '#submitBtn', function(e) {
             e.preventDefault();
 
             $('small.text-danger').text("");
 
             const reason = $('#reason').val().trim();
             const startdate = $('#startdate').val().trim();
-            const enddate = $('#enddate').val().trim();
-            const starttime = $('#starttime').val().trim();
-            const endtime = $('#endtime').val().trim();
+
+            const enddateInput = $('#enddate');
+            const sessionInput = $('#session');
+            const session = sessionInput.length > 0 ? sessionInput.val() : "";
+
             const leavetype = $('#leavetype').val();
             const file = $('#file')[0].files[0]; // file object
 
@@ -161,16 +168,12 @@ include("include/db.php");
                 $('#error-startdate').text("Start date is required.");
                 isValid = false;
             }
-            if (enddate === "") {
+            if (enddateInput.length > 0 && enddateInput.val().trim() === "") {
                 $('#error-enddate').text("End date is required.");
                 isValid = false;
             }
-            if (starttime === "") {
-                $('#error-starttime').text("Start time is required.");
-                isValid = false;
-            }
-            if (endtime === "") {
-                $('#error-endtime').text("End time is required.");
+            if (sessionInput.length > 0 && session === "") {
+                $('#error-session').text("Session is required.");
                 isValid = false;
             }
             if (leavetype === "") {
@@ -190,11 +193,17 @@ include("include/db.php");
                 }).then((result) => {
                     if (result.isConfirmed) {
                         let formData = new FormData();
-                        formData.append("reason", reason);
+
+                        let finalReason = reason;
+                        if (session !== "") {
+                            finalReason += " (" + session + ")";
+                        }
+
+                        formData.append("reason", finalReason);
                         formData.append("start_date", startdate);
-                        formData.append("end_date", enddate);
-                        formData.append("start_time", starttime);
-                        formData.append("end_time", endtime);
+                        if (enddateInput.length > 0) {
+                            formData.append("end_date", enddateInput.val().trim());
+                        }
                         formData.append("leave_type", leavetype);
                         if (file) formData.append("file", file);
 

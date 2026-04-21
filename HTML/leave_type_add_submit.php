@@ -9,10 +9,15 @@ if (!isset($_SESSION['userID'])) {
 
 $leavename = $_POST['leave_name'];
 $description = $_POST['description'];
-$days = (int)$_POST['days']; // Ensure days is an integer
+$days = (float)$_POST['days'];
+$is_pro_rated = (int)$_POST['is_pro_rated'];
+$q1_days = isset($_POST['q1_days']) && $_POST['q1_days'] !== '' ? (float)$_POST['q1_days'] : null;
+$q2_days = isset($_POST['q2_days']) && $_POST['q2_days'] !== '' ? (float)$_POST['q2_days'] : null;
+$q3_days = isset($_POST['q3_days']) && $_POST['q3_days'] !== '' ? (float)$_POST['q3_days'] : null;
+$q4_days = isset($_POST['q4_days']) && $_POST['q4_days'] !== '' ? (float)$_POST['q4_days'] : null;
 
 // Use prepared statements to prevent SQL injection
-$query = "INSERT INTO leave_type(leave_name, description, days) VALUES (?, ?, ?)";
+$query = "INSERT INTO leave_type(leave_name, description, days, is_pro_rated, q1_days, q2_days, q3_days, q4_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 $stmt = $conn->prepare($query);
 
 if (!$stmt) {
@@ -23,8 +28,8 @@ if (!$stmt) {
     exit;
 }
 
-// 's' for string, 'i' for integer.
-$stmt->bind_param("ssi", $leavename, $description, $days);
+// 's' for string, 'd' for double, 'i' for integer.
+$stmt->bind_param("ssdidddd", $leavename, $description, $days, $is_pro_rated, $q1_days, $q2_days, $q3_days, $q4_days);
 
 if ($stmt->execute()) {
     $new_leave_type_id = $conn->insert_id;

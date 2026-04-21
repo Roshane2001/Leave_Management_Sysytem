@@ -1,0 +1,11 @@
+2. Setting up on Windows (XAMPP)
+Windows uses the Task Scheduler to handle "Cron" tasks.
+
+Open the Start Menu, search for Task Scheduler, and open it.
+On the right sidebar, click Create Basic Task....
+Name: LeaveSystem_YearlyReset.
+Trigger: Select Daily (even though it's a yearly reset, running it daily is safer to catch any new users added throughout the year who didn't get their quota). Set it to a time like 00:01 AM.
+Action: Select Start a Program.
+Program/script: Browse to your PHP executable. Usually: C:\xampp\php\php.exe
+Add arguments (optional): Enter the full path to your script and the secret key we added above: -f "C:\xampp\htdocs\leave_system\HTML\year_leave_add_auto.php" -- my_secret_key
+Click Finish.

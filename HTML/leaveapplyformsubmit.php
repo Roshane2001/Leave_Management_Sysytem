@@ -30,7 +30,12 @@ if ($dep_id === null) {
 }
 $reason     = $_POST['reason'];
 $start_date = $_POST['start_date'];
-$end_date   = $_POST['end_date'];
+// If end_date is not provided (for short/half day), set to null for DB.
+if (isset($_POST['end_date']) && !empty($_POST['end_date'])) {
+    $end_date = $_POST['end_date'];
+} else {
+    $end_date = null;
+}
 $leave_id   = $_POST['leave_type'];
 $filePath   = "";
 
@@ -48,26 +53,75 @@ if (isset($_FILES['file']) && $_FILES['file']['error'] == 0) {
     }
 }
 
+// Fetch leave name to check for "Half" or "Short"
+$query_name = "SELECT leave_name FROM leave_type WHERE leave_id = ?";
+$stmt_name = $conn->prepare($query_name);
+$stmt_name->bind_param("i", $leave_id);
+$stmt_name->execute();
+$res_name = $stmt_name->get_result();
+$leave_name = "";
+if ($row_name = $res_name->fetch_assoc()) {
+    $leave_name = $row_name['leave_name'];
+}
+$stmt_name->close();
+
 //calculate the days
-$days_requested = (strtotime($end_date) - strtotime($start_date)) / (60 * 60 * 24) + 1;
+$calc_end_date = $end_date ?? $start_date;
+
+$start_dt = new DateTime($start_date);
+$end_dt = new DateTime($calc_end_date);
+$end_dt->modify('+1 day'); // Interval is exclusive of end date
+$period = new DatePeriod($start_dt, new DateInterval('P1D'), $end_dt);
+$days_requested = 0;
+foreach ($period as $dt) {
+    if ($dt->format('N') != 7) { // 7 = Sunday. If not Sunday, count the day.
+        $days_requested++;
+    }
+}
+
+$check_leave_id = $leave_id;
+$bypass_balance_check = false;
+
+if (stripos($leave_name, 'Half') !== false) {
+    $days_requested = 0.5;
+    // Half Day deducts from Annual Leave usually, so check Annual Leave balance
+    $annual_query = "SELECT leave_id FROM leave_type WHERE leave_name LIKE '%Annual%' LIMIT 1";
+    $annual_res = mysqli_query($conn, $annual_query);
+    if ($annual_row = mysqli_fetch_assoc($annual_res)) {
+        $check_leave_id = $annual_row['leave_id'];
+    }
+} elseif (stripos($leave_name, 'Short') !== false) {
+    $days_requested = 0;
+    $bypass_balance_check = true;
+}
 
 // check available leave days
-$query = "SELECT days FROM leave_count WHERE user_id=? AND leave_id=?";
-$stmt = $conn->prepare($query);
-$stmt->bind_param("ii", $user_id, $leave_id);
-$stmt->execute();
-$result = $stmt->get_result();
+$available_days = 0;
+if (!$bypass_balance_check) {
+    $query = "SELECT days FROM leave_count WHERE user_id=? AND leave_id=?";
+    $stmt = $conn->prepare($query);
+    $stmt->bind_param("ii", $user_id, $check_leave_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
-if ($result->num_rows > 0) {
-    $row = $result->fetch_assoc();
-    $available_days = $row['days'];
+    if ($result->num_rows > 0) {
+        $row = $result->fetch_assoc();
+        $available_days = $row['days'];
+    } else {
+        echo "no_balance";
+        exit;
+    }
+} else {
+    $available_days = 999;
+}
 
-    if ($days_requested <= $available_days) {
+if ($days_requested <= $available_days) {
+        $leave_apply_date = date("Y-m-d");
         // insert leave request
-        $insert = "INSERT INTO leave_form (user_id, leave_id, reason, start_date, end_date, files, dep_id) 
-                   VALUES (?, ?, ?, ?, ?, ?, ?)";
+        $insert = "INSERT INTO leave_form (user_id, leave_id, reason, start_date, end_date, files, dep_id, leave_apply_date) 
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         $stmt2 = $conn->prepare($insert);
-        $stmt2->bind_param("iissssi", $user_id, $leave_id, $reason, $start_date, $end_date, $filePath, $dep_id);
+        $stmt2->bind_param("iissssis", $user_id, $leave_id, $reason, $start_date, $end_date, $filePath, $dep_id, $leave_apply_date);
 
         if ($stmt2->execute()) {
             $new_leave_id = $conn->insert_id;
@@ -99,6 +153,3 @@ if ($result->num_rows > 0) {
     } else {
         echo "no_balance"; // Not enough leave days
     }
-} else {
-    echo "no_balance"; // No record found in leave_count
-}

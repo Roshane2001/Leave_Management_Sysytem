@@ -130,6 +130,14 @@ include("include/db.php");
                                                 <small id="error-registerdate" class="text-danger"></small>
                                             </div>
 
+                                            <div class="col-md-6">
+                                                <label for="emp_status" class="form-label">Employee Status</label>
+                                                <select id="emp_status" name="emp_status" class="select2 form-select">
+                                                    <option value="0">Probation</option>
+                                                    <option value="1">Permanent</option>
+                                                </select>
+                                                <small id="error-emp_status" class="text-danger"></small>
+                                            </div>
                                         </div>
 
                                         <div class="mt-6">
@@ -193,6 +201,7 @@ include("include/db.php");
             const dep = $('#dep').val().trim();
             const registerdate = $('#registerdate').val().trim();
             const emp_no = $('#emp_no').val().trim();
+            const emp_status = $('#emp_status').val().trim();
 
             // EMP no
             if (emp_no === "") {
@@ -261,7 +270,13 @@ include("include/db.php");
                 isValid = false;
             }
 
-            // ✅ Submit only if all validations passed
+            // Employee Status
+            if (emp_status === "") {
+                $('#error-emp_status').text("Employee status is required.");
+                isValid = false;
+            }
+
+            //Submit only if all validations passed
             if (isValid) {
                 $.post("user_add_submit.php", {
                         f_name: f_name,
@@ -273,7 +288,8 @@ include("include/db.php");
                         password: password,
                         dep: dep,
                         registerdate: registerdate,
-                        emp_no: emp_no
+                        emp_no: emp_no,
+                        emp_status: emp_status
                     })
                     .done(function(data) {
                         if (data == "yes") {
@@ -281,6 +297,8 @@ include("include/db.php");
                                 title: "SUCCESS",
                                 text: "Data saved",
                                 icon: "success"
+                            }).then(() => {
+                                window.location.reload();
                             });
                         } else {
                             Swal.fire({
